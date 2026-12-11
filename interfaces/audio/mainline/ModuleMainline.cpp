@@ -341,6 +341,18 @@ ndk::ScopedAStatus ModuleMainline::populateConnectedDevicePort(AudioPort* audio_
         LOG(ERROR) << __func__ << ": no endpoint behind template port " << audio_port->id;
         return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_ARGUMENT);
     }
+    if (endpoint->is_usb_wired_output) {
+        auto resolved = inventory_->ResolveUsbWiredOutput(*endpoint);
+        if (!resolved) return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_STATE);
+        audio_port->profiles = std::move(resolved->profiles);
+        if (properties_.mixer_init) {
+            alsa::MixerInitOptions options;
+            options.playback_percent = properties_.mixer_playback_percent;
+            options.capture_percent = properties_.mixer_capture_percent;
+            alsa::InitializeMixer(resolved->card, options);
+        }
+        return ndk::ScopedAStatus::ok();
+    }
     const bool is_hdmi_template = endpoint->role == routing::DeviceRole::kHdmi;
     endpoint = inventory_->SelectHdmiEndpoint(*endpoint);
     audio_port->profiles = endpoint->profiles;

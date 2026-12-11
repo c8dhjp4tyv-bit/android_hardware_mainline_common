@@ -38,6 +38,11 @@ struct Properties {
     // flow driven by the framework's UsbAlsaManager.
     bool include_usb_cards = false;
 
+    // For USB cards whose jack is reported by a separate evdev switch, back
+    // otherwise unused wired headphone ports with the matching USB PCM.
+    std::string usb_wired_output_component;
+    std::string usb_wired_output_jack;
+
     // Expose a silent built-in microphone when no capture path exists. Only
     // useful for bring-up; normally do not advertise nonexistent hardware.
     bool null_mic = false;

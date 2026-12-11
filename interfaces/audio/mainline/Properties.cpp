@@ -62,6 +62,8 @@ Properties Properties::Load() {
             std::clamp(GetIntProperty(Key("wait_for_cards_ms"), props.wait_for_cards_ms), 0, 60000);
     props.primary_card = ::android::base::Trim(GetProperty(Key("primary_card"), ""));
     props.include_usb_cards = GetBoolProperty(Key("include_usb_cards"), props.include_usb_cards);
+    props.usb_wired_output_component = GetProperty(Key("usb.wired_output_component"), "");
+    props.usb_wired_output_jack = GetProperty(Key("usb.wired_output_jack"), "");
     props.null_mic = GetBoolProperty(Key("null_mic"), props.null_mic);
     props.ucm_enabled = GetBoolProperty(Key("ucm.enabled"), props.ucm_enabled);
     props.ucm_verb = GetProperty(Key("ucm.verb"), props.ucm_verb);

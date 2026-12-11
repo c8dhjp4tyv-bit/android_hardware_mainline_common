@@ -118,6 +118,8 @@ starts.
 | `cards`                   | string | *(all non-USB cards)* | Comma separated list of cards to use: index (`0`), id (`PCH`) or name (`HDA Intel PCH`). |
 | `wait_for_cards_ms`       | int    | `0`     | Maximum time in milliseconds to wait for the cards listed in `cards` to appear before proceeding (0 = no wait, max 60000). Only effective when `cards` is set. |
 | `primary_card`            | string | *(auto)* | Card that provides "Speaker" and "Built-In Mic". Auto: first card with an analog output. |
+| `usb.wired_output_component` | string | *(none)* | Exact ALSA card component (e.g. `USB1234:5678`) for a USB sound card whose jack is reported by an evdev switch. Provides otherwise unused analog headphone/headset output templates. |
+| `usb.wired_output_jack` | string | *(none)* | Name of the boolean ALSA jack control on that card. Only a card reporting a plug is selected. Both properties must be set. |
 | `include_usb_cards`       | bool   | `false` | Treat USB cards present at boot as static cards instead of leaving them to the framework's USB handling. |
 | `null_mic`                | bool   | `false` | Expose a silent built-in mic when no capture path exists (bring-up only). Without it, no built-in mic is declared unless a capture path is found. |
 | `ucm.enabled`             | bool   | `true`  | Use UCM profiles when available. |

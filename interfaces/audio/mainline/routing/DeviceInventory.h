@@ -49,6 +49,8 @@ class DeviceInventory {
     std::optional<Endpoint> MakeUsbEndpoint(
             const ::aidl::android::media::audio::common::AudioDevice& device, bool is_input) const;
 
+    std::optional<Endpoint> ResolveUsbWiredOutput(const Endpoint& endpoint) const;
+
     // UCM manager of a card, nullptr when the card has no profile.
     ucm::UcmManager* UcmForCard(int card) const;
 
@@ -70,6 +72,8 @@ class DeviceInventory {
     void AddNullEndpointsIfNeeded(bool null_mic);
     void FinalizeEndpoints();
 
+    std::string usb_wired_output_component_;
+    std::string usb_wired_output_jack_;
     std::vector<alsa::CardInfo> cards_;
     int primary_card_ = -1;
     std::map<int, std::unique_ptr<ucm::UcmManager>> ucm_managers_;

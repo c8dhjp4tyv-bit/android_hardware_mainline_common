@@ -115,7 +115,13 @@ std::optional<std::vector<routing::Endpoint>> StreamMainline::ResolveEndpoints(
                 LOG(ERROR) << Tag() << __func__ << ": direction mismatch for " << device.toString();
                 return std::nullopt;
             }
-            endpoints.push_back(*deps_.inventory->SelectHdmiEndpoint(*e));
+            if (e->is_usb_wired_output) {
+                auto resolved = deps_.inventory->ResolveUsbWiredOutput(*e);
+                if (!resolved) return std::nullopt;
+                endpoints.push_back(std::move(*resolved));
+            } else {
+                endpoints.push_back(*deps_.inventory->SelectHdmiEndpoint(*e));
+            }
             continue;
         }
         if (auto usb = deps_.inventory->MakeUsbEndpoint(device, is_input_); usb.has_value()) {

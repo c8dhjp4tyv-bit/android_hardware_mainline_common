@@ -44,6 +44,7 @@ struct Endpoint {
     alsa::PcmIdentity pcm_identity;   // Kernel device behind pcm_name, from probing.
     std::string ucm_device;           // UCM device to enable, empty without UCM.
     std::string jack_control;         // HDMI jack kcontrol, if known.
+    bool is_usb_wired_output = false;
     bool is_hdmi_head = false;        // Also true for demoted HDMI bus outputs.
     int priority = 0;                 // UCM priority, higher wins.
     unsigned int fixed_channels = 0;  // UCM Playback/CaptureChannels, 0 = any.

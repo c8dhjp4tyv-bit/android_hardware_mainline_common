@@ -187,6 +187,21 @@ std::shared_ptr<DeviceInventory> DeviceInventory::Discover(const Properties& pro
     inventory->FilterCapabilities();
     inventory->AssignRoles();
     inventory->AddNullEndpointsIfNeeded(properties.null_mic);
+    inventory->usb_wired_output_component_ = properties.usb_wired_output_component;
+    inventory->usb_wired_output_jack_ = properties.usb_wired_output_jack;
+    if (!inventory->usb_wired_output_component_.empty() &&
+        !inventory->usb_wired_output_jack_.empty()) {
+        for (const auto role : {DeviceRole::kHeadphones, DeviceRole::kHeadset}) {
+            if (std::ranges::any_of(inventory->endpoints_, [role](const Endpoint& e) {
+                    return e.role == role;
+                })) continue;
+            Endpoint endpoint;
+            endpoint.role = role;
+            endpoint.is_usb_wired_output = true;
+            endpoint.caps = alsa::FallbackCapabilities(false);
+            inventory->endpoints_.push_back(std::move(endpoint));
+        }
+    }
     inventory->FinalizeEndpoints();
     LOG(INFO) << inventory->Dump();
     return inventory;
@@ -645,6 +660,31 @@ const Endpoint* DeviceInventory::SelectHdmiEndpoint(const Endpoint& template_end
     // Unknown controls take precedence over known-disconnected heads. If all
     // controls report disconnected, keep the original template as a fallback.
     return unknown != nullptr ? unknown : &template_endpoint;
+}
+
+std::optional<Endpoint> DeviceInventory::ResolveUsbWiredOutput(const Endpoint& endpoint) const {
+    if (!endpoint.is_usb_wired_output) return std::nullopt;
+    for (const auto& card : alsa::EnumerateCards()) {
+        if (!card.IsUsb() ||
+            alsa::ReadJackState(card.index, usb_wired_output_jack_) != true) continue;
+        const auto components = ::android::base::Split(card.components, " ");
+        if (std::ranges::find(components, usb_wired_output_component_) == components.end()) continue;
+        for (const auto& pcm : card.pcms) {
+            if (!pcm.playback || !pcm.LooksLikeAnalog()) continue;
+            Endpoint resolved = endpoint;
+            resolved.card = card.index;
+            resolved.card_id = card.id;
+            resolved.pcm_name = pcm.HwName();
+            if (auto caps = alsa::QueryCapabilities(resolved.pcm_name, SND_PCM_STREAM_PLAYBACK,
+                                                    &resolved.pcm_identity)) {
+                resolved.caps = std::move(*caps);
+            }
+            FilterEndpointCapabilities(card, &resolved);
+            resolved.profiles = alsa::ProfilesFromCapabilities(resolved.caps, false);
+            return resolved;
+        }
+    }
+    return std::nullopt;
 }
 
 std::optional<Endpoint> DeviceInventory::MakeUsbEndpoint(const AudioDevice& device,
