@@ -113,7 +113,8 @@ ModuleMainline::ModuleMainline(std::unique_ptr<Configuration>&& config,
       hbr_failures_(std::make_shared<passthrough::HbrFailures>()),
       hdmi_control_factory_(MakeHdmiControlFactory(inventory_, hbr_failures_)),
       forced_passthrough_formats_(ParseFormatList(properties.hdmi_passthrough_formats)),
-      passthrough_port_id_(FindMixPort(routing::kPassthroughOutputMixPort)) {
+      passthrough_port_id_(FindMixPort(routing::kPassthroughOutputMixPort)),
+      hdmi_pcm_port_id_(FindMixPort(routing::kHdmiPcmMixPort)) {
     LOG(INFO) << __func__ << ": module ready";
 }
 
@@ -343,8 +344,12 @@ ndk::ScopedAStatus ModuleMainline::populateConnectedDevicePort(AudioPort* audio_
     const bool is_hdmi_template = endpoint->role == routing::DeviceRole::kHdmi;
     endpoint = inventory_->SelectHdmiEndpoint(*endpoint);
     audio_port->profiles = endpoint->profiles;
-    if (is_hdmi_template && passthrough_port_id_ != 0) {
-        AddPassthroughProfiles(*endpoint, audio_port);
+    if (is_hdmi_template) {
+        if (const auto caps = alsa::QueryCapabilities(endpoint->pcm_name, SND_PCM_STREAM_PLAYBACK)) {
+            auto profiles = alsa::ProfilesFromCapabilities(*caps, false);
+            if (!profiles.empty()) audio_port->profiles = std::move(profiles);
+        }
+        if (passthrough_port_id_ != 0) AddPassthroughProfiles(*endpoint, audio_port);
     }
     LOG(INFO) << __func__ << ": port " << audio_port->id << " connected -> "
               << endpoint->ToString();
@@ -429,8 +434,25 @@ void ModuleMainline::onExternalDeviceConnectionChanged(const AudioPort& audio_po
     // Runs before Module copies the connected device's profiles into the
     // routable mix ports that have none, so a filled passthrough port is left
     // alone, and Module does not clear it on disconnection either.
-    if (passthrough_port_id_ != 0 && IsHdmiDevicePort(audio_port)) {
-        UpdatePassthroughMixPort(audio_port, connected);
+    if (IsHdmiDevicePort(audio_port)) {
+        if (passthrough_port_id_ != 0) UpdatePassthroughMixPort(audio_port, connected);
+        if (hdmi_pcm_port_id_ != 0) {
+            auto& ports = getConfig().ports;
+            const auto port = findById<AudioPort>(ports, hdmi_pcm_port_id_);
+            if (port != ports.end()) {
+                port->profiles.clear();
+                if (connected) {
+                    for (const auto& profile : audio_port.profiles) {
+                        if (alsa::ToAlsaFormat(profile.format)) port->profiles.push_back(profile);
+                    }
+                    // Do not let Module fill the PCM mix port with encoded formats.
+                    if (port->profiles.empty()) {
+                        port->profiles = alsa::ProfilesFromCapabilities(
+                                alsa::FallbackCapabilities(false), false);
+                    }
+                }
+            }
+        }
     }
     if (!connected || !IsUsbDevicePort(audio_port)) return;
     // A freshly plugged USB card comes up with whatever mixer state the

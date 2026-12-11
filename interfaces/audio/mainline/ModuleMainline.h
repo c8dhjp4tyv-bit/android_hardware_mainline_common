@@ -111,6 +111,7 @@ class ModuleMainline final : public Module {
     const std::vector<passthrough::EncodedFormat> forced_passthrough_formats_;
     // 0 without the "hdmi passthrough" mix port.
     const int32_t passthrough_port_id_;
+    const int32_t hdmi_pcm_port_id_;
 };
 
 }  // namespace aidl::android::hardware::audio::core::mainline
